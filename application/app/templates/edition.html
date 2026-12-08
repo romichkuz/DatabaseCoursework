@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import delete_confirm, form_errors %}
+{% block title %}{{ edition.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/catalog">К каталогу</a></p>
+
+<div class="page-head">
+  <h1>{{ edition.title }}</h1>
+  <div class="actions">
+    <a class="btn" href="/catalog/{{ edition.edition_id }}/edit">Изменить</a>
+    {{ delete_confirm('/catalog/' ~ edition.edition_id ~ '/delete', csrf_token, 'Удалить издание «' ~ edition.title ~ '»?', small=false) }}
+  </div>
+</div>
+
+<dl class="facts">
+  <dt>Авторы</dt><dd>{{ authors|join(', ') or '—' }}</dd>
+  <dt>Год издания</dt><dd>{{ edition.publication_year or '—' }}</dd>
+  <dt>Экземпляров</dt><dd>{{ edition.copy_count }}</dd>
+</dl>
+{% if edition.description %}<p class="prose">{{ edition.description }}</p>{% endif %}
+
+<h2>Экземпляры</h2>
+{{ form_errors(errors) }}
+
+{% if copies %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Инвентарный номер</th><th>Состояние</th><th></th></tr></thead>
+    <tbody>
+    {% for c in copies %}
+      {% set late = (not c.is_available) and c.due_on < today %}
+      <tr class="{{ 'is-free' if c.is_available else ('is-late' if late else 'is-out') }}">
+        <td class="nowrap">{{ c.inventory_number }}</td>
+        <td>
+          {% if c.is_available %}<span class="tag tag-free">Свободен</span>
+          {% elif late %}<span class="tag tag-late">Просрочен</span>
+          {% else %}<span class="tag tag-out">Выдан</span>{% endif %}
+          {% if not c.is_available %}
+          <span class="note">{{ c.reader_name }}, билет {{ c.card_number }}, вернуть до {{ c.due_on|ru_date }}</span>
+          {% endif %}
+        </td>
+        <td class="cell-actions">
+          {% if c.is_available %}<a class="btn btn-sm" href="/loans/new?copy_id={{ c.copy_id }}">Выдать</a>{% endif %}
+          {{ delete_confirm('/catalog/copies/' ~ c.copy_id ~ '/delete', csrf_token, 'Удалить экземпляр ' ~ c.inventory_number ~ '?') }}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">У издания пока нет экземпляров. Добавьте первый, чтобы его можно было выдать.</p>
+{% endif %}
+
+<form class="inline-form" method="post" action="/catalog/{{ edition.edition_id }}/copies">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="sr-only" for="inventory_number">Инвентарный номер нового экземпляра</label>
+  <input id="inventory_number" name="inventory_number" type="text" required maxlength="30"
+         pattern="{{ CODE_PATTERN }}" value="{{ inventory_number }}" placeholder="Инвентарный номер, например KN-0001"
+         title="До 30 символов: буквы, цифры, точка, дефис, подчёркивание">
+  <button class="btn btn-primary" type="submit">Добавить экземпляр</button>
+</form>
+{% endblock %}

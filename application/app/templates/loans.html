@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import return_form %}
+{% set history = (mode == 'history') %}
+{% block title %}{{ 'История выдач' if history else 'Выдачи' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ 'История выдач' if history else 'Книги на руках' }}</h1>
+  <a class="btn btn-primary" href="/loans/new">Выдать книгу</a>
+</div>
+
+<nav class="tabs" aria-label="Режим списка">
+  <a href="/loans"{% if not history %} aria-current="page"{% endif %}>На руках</a>
+  <a href="/loans/history"{% if history %} aria-current="page"{% endif %}>Вся история</a>
+</nav>
+
+<form class="search" method="get" action="{{ '/loans/history' if history else '/loans' }}" role="search">
+  <input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="Название, экземпляр, читатель" aria-label="Поиск по выдачам">
+  <button class="btn" type="submit">Найти</button>
+  {% if q %}<a class="btn-link" href="{{ '/loans/history' if history else '/loans' }}">Сбросить</a>{% endif %}
+</form>
+
+{% if rows %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Издание</th><th>Экземпляр</th><th>Читатель</th><th>Выдана</th><th>Вернуть до</th>
+        {% if history %}<th>Возвращена</th>{% else %}<th></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      {% set is_open = row.returned_on is not defined or row.returned_on is none %}
+      {% set late = is_open and row.due_on < today %}
+      <tr class="{{ 'is-late' if late else ('is-out' if is_open else '') }}">
+        <td>{{ row.title }}</td>
+        <td class="nowrap">{{ row.inventory_number }}</td>
+        <td>{{ row.full_name }}<span class="note note-line">{{ row.card_number }}</span></td>
+        <td class="nowrap">{{ row.issued_on|ru_date }}</td>
+        <td class="nowrap">
+          {{ row.due_on|ru_date }}
+          {% if late %}<span class="tag tag-late">просрочено на {{ (today - row.due_on).days }} дн.</span>{% endif %}
+        </td>
+        {% if history %}
+        <td class="nowrap">{% if is_open %}<span class="note">на руках</span>{% else %}{{ row.returned_on|ru_date }}{% endif %}</td>
+        {% else %}
+        <td class="cell-actions">{{ return_form(row.loan_id, '/loans', csrf_token) }}</td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if history and rows|length >= 300 %}<p class="note">Показаны последние 300 выдач. Уточните поиск, чтобы найти более ранние.</p>{% endif %}
+{% elif q %}
+<p class="empty">По запросу «{{ q }}» ничего не найдено.</p>
+{% elif history %}
+<p class="empty">Выдач ещё не было.</p>
+{% else %}
+<p class="empty">Сейчас ни одна книга не выдана. <a href="/loans/new">Оформите первую выдачу</a>.</p>
+{% endif %}
+{% endblock %}

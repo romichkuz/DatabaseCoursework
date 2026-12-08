@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import delete_confirm %}
+{% block title %}Пользователи{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Пользователи</h1>
+  <a class="btn btn-primary" href="/users/new">Добавить пользователя</a>
+</div>
+<p class="lede">Учётные записи сотрудников. Библиотекарь работает с каталогом, читателями и выдачами, администратор дополнительно управляет учётными записями.</p>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Логин</th><th>Роль</th><th></th></tr></thead>
+    <tbody>
+    {% for account in rows %}
+      <tr>
+        <td>{{ account.username }}{% if account.user_id == user.user_id %}<span class="note">это вы</span>{% endif %}</td>
+        <td>{{ ROLE_LABELS[account.role] }}</td>
+        <td class="cell-actions">
+          <a class="btn btn-sm" href="/users/{{ account.user_id }}/edit">Изменить</a>
+          {% if account.user_id != user.user_id %}
+          {{ delete_confirm('/users/' ~ account.user_id ~ '/delete', csrf_token, 'Удалить учётную запись ' ~ account.username ~ '?') }}
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

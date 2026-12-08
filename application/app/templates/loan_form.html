@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, form_errors %}
+{% block title %}Выдача книги{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/loans">К выдачам</a></p>
+<h1>Выдача книги</h1>
+{{ form_errors(errors) }}
+
+{% if not groups %}
+<p class="empty">
+  {% if filtered %}Свободных экземпляров этого издания нет. <a href="/loans/new">Показать все свободные экземпляры</a>.
+  {% else %}Свободных экземпляров нет: все книги выданы или в каталоге ещё нет экземпляров. <a href="/catalog">Открыть каталог</a>.{% endif %}
+</p>
+{% elif not readers %}
+<p class="empty">В базе нет читателей. <a href="/readers/new">Добавьте карточку читателя</a>, чтобы оформить выдачу.</p>
+{% else %}
+<form class="form" method="post" action="/loans/new">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  <div class="field">
+    <label for="copy_id">Экземпляр</label>
+    <select id="copy_id" name="copy_id" required>
+      <option value="">Выберите экземпляр</option>
+      {% for g in groups %}
+      <optgroup label="{{ g.title }}">
+        {% for c in g.copies %}
+        <option value="{{ c.copy_id }}"{% if c.copy_id == form.copy_id %} selected{% endif %}>{{ c.inventory_number }}</option>
+        {% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+    <p class="hint">В списке только свободные экземпляры.</p>
+  </div>
+
+  <div class="field">
+    <label for="reader_id">Читатель</label>
+    <select id="reader_id" name="reader_id" required>
+      <option value="">Выберите читателя</option>
+      {% for r in readers %}
+      <option value="{{ r.reader_id }}"{% if r.reader_id == form.reader_id %} selected{% endif %}>{{ r.full_name }} (билет {{ r.card_number }})</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  {{ field('Вернуть до', 'due_on', form.due_on, type='date', required=True, min=min_date, max=max_date) }}
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Выдать книгу</button>
+    <a class="btn" href="/loans">Отмена</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

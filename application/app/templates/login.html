@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<section class="narrow login">
+  <h1>Библиотека</h1>
+  <p class="lede">Войдите, чтобы работать с каталогом и выдачами.</p>
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form class="form" method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    {{ field('Логин', 'username', username, required=True, maxlength=80, autocomplete='username', autofocus='autofocus') }}
+    {{ field('Пароль', 'password', '', type='password', required=True, maxlength=128, autocomplete='current-password') }}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Войти</button></div>
+  </form>
+</section>
+{% endblock %}

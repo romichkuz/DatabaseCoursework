@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, textarea, form_errors %}
+{% set heading = 'Изменение издания' if edition else 'Новое издание' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<p class="crumbs">
+  {% if edition %}<a href="/catalog/{{ edition.edition_id }}">К карточке издания</a>{% else %}<a href="/catalog">К каталогу</a>{% endif %}
+</p>
+<h1>{{ heading }}</h1>
+{{ form_errors(errors) }}
+<form class="form" method="post" action="{{ '/catalog/' ~ edition.edition_id ~ '/edit' if edition else '/catalog/new' }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ field('Название', 'title', form.title, required=True, maxlength=200, autofocus='autofocus') }}
+  {{ field('Авторы', 'authors', form.authors, maxlength=2000, hint='Несколько авторов разделяйте точкой с запятой: Илья Ильф; Евгений Петров.') }}
+  {{ field('Год издания', 'publication_year', form.publication_year, type='number', min=1, max=today.year + 1, step=1, inputmode='numeric') }}
+  {{ textarea('Описание', 'description', form.description, rows=6, maxlength=2000) }}
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Сохранить</button>
+    <a class="btn" href="{{ '/catalog/' ~ edition.edition_id if edition else '/catalog' }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

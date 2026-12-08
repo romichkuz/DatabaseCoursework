@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Журнал изменений{% endblock %}
+{% block content %}
+<h1>Журнал изменений каталога</h1>
+<p class="lede">Записи добавляет триггер базы данных при каждом добавлении, изменении и удалении издания. Показаны последние 200.</p>
+
+{% if rows %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Когда</th><th>Действие</th><th>Издание</th><th>Что изменено</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="nowrap">{{ r.changed_at|ru_datetime }}</td>
+        <td>{{ {'INSERT': 'Добавлено', 'UPDATE': 'Изменено', 'DELETE': 'Удалено'}[r.operation] }}</td>
+        <td>{{ r.title }}<span class="note note-line">код {{ r.edition_id }}</span></td>
+        <td>{{ r.changed or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">Изменений каталога пока не было.</p>
+{% endif %}
+{% endblock %}

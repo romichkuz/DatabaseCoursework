@@ -1,39 +1,71 @@
-# Подключение Flask к базе «Библиотека»
+# Подключение приложения к базе «Библиотека»
 
-Для разработки восстановите [демонстрационный архив](../database/backups/library_db_demo.backup) по [инструкции](../database/backups/RESTORE.md). Все объекты приложения находятся в схеме `library`. Подключение — через `psycopg` 3. Строку подключения `DATABASE_URL` берите из переменной окружения. В архиве таблица `users` пустая. Первую учётную запись администратора нужно создать при настройке приложения со сгенерированным хешем пароля.
+Приложение написано на FastAPI и SQLAlchemy 2.0, драйвер — psycopg 3. Для разработки восстановите [демонстрационный архив](../database/backups/library_db_demo.backup) по [инструкции](../database/backups/RESTORE.md). Все объекты находятся в схеме `library`.
 
-| Экран или действие | Запрос или объект |
-|---|---|
-| Вход | `SELECT user_id, password_hash, role FROM library.users WHERE username = %s`. Хеш проверяет Flask через Werkzeug. |
-| Каталог | `SELECT * FROM library.search_catalog(%s)`. Пустая строка показывает весь каталог. |
-| Карточка издания | Чтение и запись через `library.edition_cards`. Код издания и количество экземпляров вычисляются PostgreSQL. |
-| Выбор экземпляра | `SELECT * FROM library.available_copies WHERE edition_id = %s`. Значение для формы — `copy_id`. |
-| Выбор читателя | `SELECT reader_id, card_number, full_name FROM library.readers ORDER BY card_number`. Значение для формы — `reader_id`. |
-| Выдача | `CALL library.issue_copy(%s, %s, %s)`. Передать код экземпляра, код читателя и дату срока возврата. |
-| Возврат | `CALL library.return_copy(%s)`. Передать `loan_id` из `library.open_loans`. |
-| Просрочки | `SELECT * FROM library.overdue_loans ORDER BY due_on, loan_id`. |
-| Отчёт по выдачам | `SELECT * FROM library.loan_report(%s, %s)`. Передать начало и конец периода включительно. |
+Строка подключения берётся из переменной окружения `DATABASE_URL` (локально — из файла `.env`, который не хранится в Git):
 
-```python
-import os
-from datetime import date
-
-import psycopg
-
-
-def issue_copy(copy_id: int, reader_id: int, due_on: date) -> None:
-    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
-        connection.execute(
-            "CALL library.issue_copy(%s, %s, %s)",
-            (copy_id, reader_id, due_on),
-        )
-
-
-def return_copy(loan_id: int) -> None:
-    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
-        connection.execute("CALL library.return_copy(%s)", (loan_id,))
+```text
+postgresql+psycopg://пользователь:пароль@localhost:5432/library_coursework
 ```
 
-Контекст подключения подтверждает успешную операцию и откатывает транзакцию при исключении. В обработчике Flask проверяйте идентификаторы и даты перед вызовом. Для ожидаемых ошибок показывайте сообщение рядом с формой. Процедуры возвращают `22023` для неправильного срока, отсутствующего экземпляра, читателя или открытой выдачи и `23505` при попытке выдать уже занятый экземпляр. Ошибка `23503` означает нарушение внешнего ключа. Например, издание с экземплярами удалить нельзя. Не показывайте пользователю строку подключения или полную трассировку.
+В архиве таблица `users` пустая. Первую учётную запись администратора создаёт скрипт `create_admin.py`: он запрашивает пароль в терминале и записывает в базу только хеш Argon2id.
 
-На сервере проверяйте роль перед защищёнными операциями. `librarian` работает с каталогом, экземплярами, читателями и выдачами. `admin` управляет учётными записями. Табличные значения роли относятся к приложению. Права подключения к PostgreSQL настраиваются отдельно.
+## Экраны и объекты базы данных
+
+Все запросы собраны в одном модуле `app/queries.py`. Чтение идёт через представления и функции, изменения — через процедуры и представление с триггером `INSTEAD OF`. Простые справочники работают через ORM-модели из `app/models.py`.
+
+| Экран или действие | Маршрут | Объект базы или запрос |
+|---|---|---|
+| Вход | `POST /login` | ORM `User`: поиск по `username`, проверка хеша пароля в приложении |
+| Сводка | `GET /` | Подсчёты по `editions`, `copies`, `readers` и представлениям `available_copies`, `open_loans`, `overdue_loans` |
+| Каталог | `GET /catalog?q=` | `SELECT … FROM library.search_catalog(:q)`. Пустая строка показывает весь каталог. Авторы добавляются подзапросом |
+| Карточка издания | `GET /catalog/{id}` | Чтение `library.edition_cards`, авторы через `edition_authors`, экземпляры через `copies`, `available_copies` и `open_loans` |
+| Добавление, изменение, удаление издания | `POST /catalog/new`, `/{id}/edit`, `/{id}/delete` | `INSERT`, `UPDATE`, `DELETE` по `library.edition_cards` (триггер `edition_cards_write`). Код издания и число экземпляров вычисляет PostgreSQL. Авторы записываются в `authors` и `edition_authors` |
+| Экземпляры | `POST /catalog/{id}/copies`, `/catalog/copies/{id}/delete` | ORM `Copy` |
+| Выбор экземпляра при выдаче | `GET /loans/new` | `SELECT … FROM library.available_copies [WHERE edition_id = :id]`. Значение для формы — `copy_id` |
+| Выбор читателя | `GET /loans/new` | ORM `Reader`, сортировка по `card_number`. Значение для формы — `reader_id` |
+| Читатели | `/readers` | ORM `Reader`. Число книг на руках берётся из `open_loans` |
+| Выдача | `POST /loans/new` | `CALL library.issue_copy(:copy_id, :reader_id, :due_on)` |
+| Возврат | `POST /loans/{id}/return` | `CALL library.return_copy(:loan_id)`, где `loan_id` взят из `library.open_loans` |
+| Книги на руках | `GET /loans` | `library.open_loans` |
+| История выдач | `GET /loans/history` | ORM: `loans`, `copies`, `editions`, `readers` |
+| Просрочки | `GET /overdue` | `SELECT … FROM library.overdue_loans ORDER BY due_on, loan_id` |
+| Отчёт по выдачам | `GET /reports/loans` | `SELECT … FROM library.loan_report(:from, :to)`. Период включительно |
+| Учётные записи | `/users` | ORM `User`, только роль `admin` |
+| Журнал изменений | `GET /audit` | ORM `EditionAudit` (таблицу заполняет триггер `editions_audit`), только роль `admin` |
+
+Процедуры вызываются с явным приведением типов, чтобы не зависеть от того, как драйвер передаёт числа и даты:
+
+```python
+db.execute(
+    text("""CALL library.issue_copy(
+                CAST(:copy_id AS integer), CAST(:reader_id AS integer), CAST(:due_on AS date))"""),
+    {"copy_id": copy_id, "reader_id": reader_id, "due_on": due_on},
+)
+```
+
+## Транзакции и ошибки
+
+Каждая операция записи выполняется внутри `with attempt(db) as op:` (`app/errors.py`). При успехе транзакция фиксируется, при ошибке базы выполняется `rollback`, а в `op.error` попадает сообщение для пользователя. Остальные исключения (ошибки программы) не скрываются.
+
+Идентификаторы и даты проверяются в `app/validation.py` до обращения к базе. Правила совпадают с атрибутами `pattern`, `maxlength`, `min` и `max` в HTML-формах.
+
+| SQLSTATE | Источник | Что видит пользователь |
+|---|---|---|
+| `22023` | Процедуры и триггеры базы: неверный срок возврата, экземпляр, читатель или выдача не найдены | Текст сообщения из базы, он написан для пользователя |
+| `23505` | Процедура `issue_copy`, если экземпляр уже выдан (в том числе при одновременной выдаче двумя транзакциями) | «Этот экземпляр уже выдан.» |
+| `23505` | Повтор инвентарного номера, номера билета или логина | Сообщение, зависящее от таблицы |
+| `23503` | Нарушение внешнего ключа: например, удаление издания с экземплярами, экземпляра или читателя с историей выдач | Сообщение конкретной операции |
+| `23514`, `22001`, `22P02`, `22007` | Ограничения `CHECK`, длина, формат | Общее сообщение |
+| Нет SQLSTATE, `OperationalError` | PostgreSQL недоступен | Страница «База данных недоступна» |
+
+Строка подключения и трассировки пользователю не показываются, подробности пишутся только в журнал сервера.
+
+## Роли
+
+Роль хранится в `users.role` и проверяется на сервере (`app/dependencies.py`) перед каждой защищённой операцией. Формы защищены от подделки запросов (CSRF-токен в каждой форме `POST`).
+
+- `librarian` работает с каталогом, экземплярами, читателями, выдачами, просрочками и отчётом.
+- `admin` делает всё то же самое и дополнительно управляет учётными записями и просматривает журнал изменений. Администратор не может удалить свою запись или изменить свою роль.
+
+Значения роли относятся к приложению. Права подключения к PostgreSQL настраиваются отдельно.

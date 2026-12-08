@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} — Библиотека</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% set path = request.url.path %}
+{% if user %}
+<header class="topbar no-print">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/">Библиотека</a>
+    <nav class="nav" aria-label="Разделы">
+      <a href="/catalog"{% if path.startswith('/catalog') %} aria-current="page"{% endif %}>Каталог</a>
+      <a href="/readers"{% if path.startswith('/readers') %} aria-current="page"{% endif %}>Читатели</a>
+      <a href="/loans"{% if path.startswith('/loans') %} aria-current="page"{% endif %}>Выдачи</a>
+      <a href="/overdue"{% if path.startswith('/overdue') %} aria-current="page"{% endif %}>Просрочки</a>
+      <a href="/reports/loans"{% if path.startswith('/reports') %} aria-current="page"{% endif %}>Отчёт</a>
+      {% if user.role == 'admin' %}
+      <a href="/users"{% if path.startswith('/users') %} aria-current="page"{% endif %}>Пользователи</a>
+      <a href="/audit"{% if path.startswith('/audit') %} aria-current="page"{% endif %}>Журнал</a>
+      {% endif %}
+    </nav>
+    <div class="account">
+      <span class="who">{{ user.username }}</span>
+      <span class="role">{{ ROLE_LABELS[user.role]|lower }}</span>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn-link" type="submit">Выйти</button>
+      </form>
+    </div>
+  </div>
+</header>
+{% endif %}
+<main class="wrap">
+  {% for kind, message in flashes %}
+  <div class="alert alert-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}">{{ message }}</div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

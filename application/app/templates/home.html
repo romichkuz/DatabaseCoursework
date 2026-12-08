@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Главная{% endblock %}
+{% block content %}
+<h1>Сводка</h1>
+<p class="lede">Состояние библиотеки на {{ today|ru_date }}.</p>
+
+<dl class="ledger">
+  <div class="ledger-row"><dt><a href="/catalog">Изданий в каталоге</a></dt><dd>{{ stats.editions }}</dd></div>
+  <div class="ledger-row"><dt>Экземпляров всего</dt><dd>{{ stats.copies }}</dd></div>
+  <div class="ledger-row"><dt>Из них свободно</dt><dd>{{ stats.available }}</dd></div>
+  <div class="ledger-row"><dt><a href="/readers">Читателей</a></dt><dd>{{ stats.readers }}</dd></div>
+  <div class="ledger-row"><dt><a href="/loans">Книг на руках</a></dt><dd>{{ stats.open_loans }}</dd></div>
+  <div class="ledger-row{% if stats.overdue %} is-late{% endif %}"><dt><a href="/overdue">Просрочено</a></dt><dd>{{ stats.overdue }}</dd></div>
+</dl>
+
+<p class="actions">
+  <a class="btn btn-primary" href="/loans/new">Выдать книгу</a>
+  <a class="btn" href="/readers/new">Добавить читателя</a>
+  <a class="btn" href="/catalog/new">Добавить издание</a>
+</p>
+{% endblock %}

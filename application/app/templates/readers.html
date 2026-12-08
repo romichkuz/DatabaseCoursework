@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import delete_confirm %}
+{% block title %}Читатели{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Читатели</h1>
+  <a class="btn btn-primary" href="/readers/new">Добавить читателя</a>
+</div>
+
+<form class="search" method="get" action="/readers" role="search">
+  <input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="ФИО или номер билета" aria-label="Поиск читателя">
+  <button class="btn" type="submit">Найти</button>
+  {% if q %}<a class="btn-link" href="/readers">Сбросить</a>{% endif %}
+</form>
+
+{% if rows %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Номер билета</th><th>ФИО</th><th class="num">Книг на руках</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="nowrap">{{ r.card_number }}</td>
+        <td>{{ r.full_name }}</td>
+        <td class="num">{{ r.open_loans }}</td>
+        <td class="cell-actions">
+          <a class="btn btn-sm" href="/loans/new?reader_id={{ r.reader_id }}">Выдать книгу</a>
+          <a class="btn btn-sm" href="/readers/{{ r.reader_id }}/edit">Изменить</a>
+          {{ delete_confirm('/readers/' ~ r.reader_id ~ '/delete', csrf_token, 'Удалить читателя ' ~ r.full_name ~ '?') }}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="note">Найдено читателей: {{ rows|length }}</p>
+{% elif q %}
+<p class="empty">По запросу «{{ q }}» читателей не найдено. <a href="/readers">Показать всех</a>.</p>
+{% else %}
+<p class="empty">Читателей пока нет. <a href="/readers/new">Добавьте первую карточку</a>.</p>
+{% endif %}
+{% endblock %}

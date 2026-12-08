@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Каталог{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Каталог</h1>
+  <a class="btn btn-primary" href="/catalog/new">Добавить издание</a>
+</div>
+
+<form class="search" method="get" action="/catalog" role="search">
+  <input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="Название или автор" aria-label="Поиск по каталогу">
+  <button class="btn" type="submit">Найти</button>
+  {% if q %}<a class="btn-link" href="/catalog">Сбросить</a>{% endif %}
+</form>
+
+{% if rows %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Название</th><th>Авторы</th><th class="num">Год</th><th class="num">Свободно</th></tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td><a href="/catalog/{{ row.edition_id }}">{{ row.title }}</a></td>
+        <td>{{ row.authors or '—' }}</td>
+        <td class="num">{{ row.publication_year or '—' }}</td>
+        <td class="num">
+          {% if row.available_count %}<span class="tag tag-free">{{ row.available_count }}</span>
+          {% else %}<span class="tag tag-out">0</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="note">Найдено изданий: {{ rows|length }}</p>
+{% elif q %}
+<p class="empty">По запросу «{{ q }}» ничего не найдено. Проверьте написание или <a href="/catalog">покажите весь каталог</a>.</p>
+{% else %}
+<p class="empty">Каталог пока пуст. <a href="/catalog/new">Добавьте первое издание</a>.</p>
+{% endif %}
+{% endblock %}

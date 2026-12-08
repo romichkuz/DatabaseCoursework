@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import return_form %}
+{% block title %}Просрочки{% endblock %}
+{% block content %}
+<h1>Просроченные выдачи</h1>
+<p class="lede">Книги, срок возврата которых уже прошёл. Список обновляется автоматически по текущей дате.</p>
+
+{% if rows %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Издание</th><th>Экземпляр</th><th>Читатель</th><th>Срок был</th><th class="num">Дней просрочки</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      <tr class="is-late">
+        <td>{{ row.title }}</td>
+        <td class="nowrap">{{ row.inventory_number }}</td>
+        <td>{{ row.full_name }}<span class="note note-line">{{ row.card_number }}</span></td>
+        <td class="nowrap">{{ row.due_on|ru_date }}</td>
+        <td class="num">{{ row.days_overdue }}</td>
+        <td class="cell-actions">{{ return_form(row.loan_id, '/overdue', csrf_token) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="note">Всего просрочено: {{ rows|length }}</p>
+{% else %}
+<p class="empty">Просрочек нет: все книги возвращаются в срок.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,57 @@
+{# Общие элементы форм. Дополнительные HTML-атрибуты передаются именованными параметрами:
+   field('Логин', 'username', value, required=True, maxlength=80, pattern=USERNAME_PATTERN) #}
+
+{% macro field(label, name, value='', type='text', required=false, hint='') -%}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ '' if value is none else value }}"
+    {%- if required %} required{% endif %}
+    {%- for attr, val in kwargs.items() %} {{ attr }}="{{ val }}"{% endfor %}>
+  {%- if hint %}
+  <p class="hint">{{ hint }}</p>
+  {%- endif %}
+</div>
+{%- endmacro %}
+
+{% macro textarea(label, name, value='', rows=5, hint='') -%}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}"
+    {%- for attr, val in kwargs.items() %} {{ attr }}="{{ val }}"{% endfor %}>{{ '' if value is none else value }}</textarea>
+  {%- if hint %}
+  <p class="hint">{{ hint }}</p>
+  {%- endif %}
+</div>
+{%- endmacro %}
+
+{# Удаление в два шага без JavaScript: сначала раскрывается подтверждение #}
+{% macro delete_confirm(action, token, question, label='Удалить', small=true) -%}
+<details class="confirm">
+  <summary class="btn btn-danger{% if small %} btn-sm{% endif %}">{{ label }}</summary>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf_token" value="{{ token }}">
+    <p>{{ question }}</p>
+    <button class="btn btn-danger btn-sm" type="submit">Да, удалить</button>
+  </form>
+</details>
+{%- endmacro %}
+
+{% macro return_form(loan_id, next_url, token) -%}
+<form method="post" action="/loans/{{ loan_id }}/return">
+  <input type="hidden" name="csrf_token" value="{{ token }}">
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <button class="btn btn-sm" type="submit">Принять возврат</button>
+</form>
+{%- endmacro %}
+
+{% macro form_errors(errors) -%}
+{%- if errors %}
+<div class="alert alert-error" role="alert">
+  {%- if errors|length == 1 %}
+  {{ errors[0] }}
+  {%- else %}
+  <ul>{% for message in errors %}<li>{{ message }}</li>{% endfor %}</ul>
+  {%- endif %}
+</div>
+{%- endif %}
+{%- endmacro %}

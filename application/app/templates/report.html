@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, form_errors %}
+{% block title %}Отчёт по выдачам{% endblock %}
+{% block content %}
+<h1 class="no-print">Отчёт по выдачам</h1>
+
+<form class="period no-print" method="get" action="/reports/loans">
+  {{ field('С даты', 'date_from', form.date_from, type='date', required=True) }}
+  {{ field('По дату включительно', 'date_to', form.date_to, type='date', required=True) }}
+  <button class="btn btn-primary" type="submit">Сформировать</button>
+</form>
+
+{{ form_errors(errors) }}
+
+{% if rows is not none %}
+<section class="document">
+  <h2>Выдачи книг за период с {{ period_from|ru_date }} по {{ period_to|ru_date }}</h2>
+  <p class="note">Сформировано {{ today|ru_date }}, сотрудник {{ user.username }}.</p>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Издание</th><th class="num">Выдано</th><th class="num">Возвращено</th><th class="num">Не возвращено</th></tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.title }}</td>
+          <td class="num">{{ r.issued_count }}</td>
+          <td class="num">{{ r.returned_count }}</td>
+          <td class="num">{{ r.issued_count - r.returned_count }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">Итого</th>
+          <td class="num">{{ totals.issued }}</td>
+          <td class="num">{{ totals.returned }}</td>
+          <td class="num">{{ totals.issued - totals.returned }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <p class="note no-print">Чтобы распечатать отчёт, нажмите Ctrl+P (на Mac — Cmd+P): меню и кнопки в печать не попадут.</p>
+  {% else %}
+  <p class="empty">За выбранный период выдач не было.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

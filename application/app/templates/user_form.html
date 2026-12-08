@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, form_errors %}
+{% set heading = 'Учётная запись ' ~ account_username if account_id else 'Новый пользователь' %}
+{% block title %}{{ 'Изменение учётной записи' if account_id else 'Новый пользователь' }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/users">К списку пользователей</a></p>
+<h1>{{ heading }}</h1>
+{{ form_errors(errors) }}
+<form class="form" method="post" action="{{ '/users/' ~ account_id ~ '/edit' if account_id else '/users/new' }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  {% if not account_id %}
+  {{ field('Логин', 'username', form.username, required=True, minlength=3, maxlength=80, pattern=USERNAME_PATTERN,
+           title='От 3 до 80 символов: латинские буквы, цифры, точка, дефис, подчёркивание', autocomplete='off', autofocus='autofocus') }}
+  {% endif %}
+
+  {% if is_self %}
+  <div class="field">
+    <span class="label">Роль</span>
+    <p class="static">{{ ROLE_LABELS[form.role] }}</p>
+    <p class="hint">Свою роль изменить нельзя, чтобы не остаться без администратора.</p>
+  </div>
+  {% else %}
+  <div class="field">
+    <label for="role">Роль</label>
+    <select id="role" name="role" required>
+      {% for value, label in ROLE_LABELS.items() %}
+      <option value="{{ value }}"{% if form.role == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+
+  {{ field('Новый пароль' if account_id else 'Пароль', 'password', '', type='password', required=(not account_id),
+           minlength=8, maxlength=128, autocomplete='new-password',
+           hint=('Оставьте поле пустым, чтобы не менять пароль. ' if account_id else '') ~ 'От 8 до 128 символов.') }}
+  {{ field('Повторите пароль', 'password2', '', type='password', required=(not account_id),
+           minlength=8, maxlength=128, autocomplete='new-password') }}
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Сохранить</button>
+    <a class="btn" href="/users">Отмена</a>
+  </div>
+</form>
+{% endblock %}

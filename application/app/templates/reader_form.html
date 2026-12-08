@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, form_errors %}
+{% set heading = 'Изменение карточки читателя' if reader_id else 'Новый читатель' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/readers">К списку читателей</a></p>
+<h1>{{ heading }}</h1>
+{{ form_errors(errors) }}
+<form class="form" method="post" action="{{ '/readers/' ~ reader_id ~ '/edit' if reader_id else '/readers/new' }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ field('Номер билета', 'card_number', form.card_number, required=True, maxlength=30, pattern=CODE_PATTERN,
+           title='До 30 символов: буквы, цифры, точка, дефис, подчёркивание', autofocus='autofocus',
+           hint='Например, R-000123. Номер должен быть уникальным.') }}
+  {{ field('ФИО', 'full_name', form.full_name, required=True, minlength=2, maxlength=200, autocomplete='off') }}
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Сохранить</button>
+    <a class="btn" href="/readers">Отмена</a>
+  </div>
+</form>
+{% endblock %}
